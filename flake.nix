@@ -122,12 +122,22 @@
               # `sprout doctor` probes the host with a virtiofsd before any bundle
               # exists; a bundle carries and boots its own.
               ++ pkgs.lib.optional pkgs.stdenv.hostPlatform.isLinux "-X main.virtiofsdPath=${pkgs.virtiofsd}/bin/virtiofsd";
-              nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
-              postInstall = ''
-                wrapProgram $out/bin/sprout \
-                  --prefix PATH : ${pkgs.lib.makeBinPath runtimeTools.preferred} \
-                  --suffix PATH : ${pkgs.lib.makeBinPath runtimeTools.fallback}
-              '';
+              nativeBuildInputs = [
+                pkgs.installShellFiles
+                pkgs.makeBinaryWrapper
+              ];
+              postInstall =
+                pkgs.lib.optionalString (pkgs.stdenv.buildPlatform.canExecute pkgs.stdenv.hostPlatform) ''
+                  installShellCompletion --cmd sprout \
+                    --bash <($out/bin/sprout completion bash) \
+                    --fish <($out/bin/sprout completion fish) \
+                    --zsh <($out/bin/sprout completion zsh)
+                ''
+                + ''
+                  wrapProgram $out/bin/sprout \
+                    --prefix PATH : ${pkgs.lib.makeBinPath runtimeTools.preferred} \
+                    --suffix PATH : ${pkgs.lib.makeBinPath runtimeTools.fallback}
+                '';
               doCheck = false;
               meta = {
                 description = "Disposable, declarative Linux microVMs for per-branch development";
