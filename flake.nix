@@ -114,7 +114,7 @@
                   ./go.sum
                 ];
               };
-              vendorHash = "sha256-XFx0BAcipJMrcbO7Z/sO4AZTGfzLjktHjQJ5xOQvdd0=";
+              vendorHash = "sha256-HtW12DsLvsquzIhMi+N2+hylD0Uw3tQEUwS1ueW8smA=";
               subPackages = [ "cmd/sprout" ];
               ldflags = [
                 "-X main.version=${version}"
