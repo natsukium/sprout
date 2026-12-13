@@ -10,12 +10,18 @@ let
     };
     aarch64-linux = {
       guest = "aarch64-linux";
-      backends = [ "qemu" ];
+      backends = [
+        "qemu"
+        "nspawn"
+      ];
       defaultBackend = "qemu";
     };
     x86_64-linux = {
       guest = "x86_64-linux";
-      backends = [ "qemu" ];
+      backends = [
+        "qemu"
+        "nspawn"
+      ];
       defaultBackend = "qemu";
     };
   };

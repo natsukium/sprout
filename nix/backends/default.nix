@@ -6,4 +6,5 @@
 {
   vfkit = import ./vfkit.nix;
   qemu = import ./qemu.nix;
+  nspawn = import ./nspawn.nix;
 }

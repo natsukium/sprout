@@ -68,6 +68,7 @@ var (
 	controlProtocols = map[string]controlProtocol{
 		"vfkit-rest": vfkitREST{},
 		"qmp":        qmpControl{},
+		"nspawn-ctl": nspawnControl{},
 	}
 	consoleModes = map[string]consoleMode{
 		"pty-announce": ptyAnnounce{},
@@ -145,6 +146,20 @@ var backendKinds = []*backendKind{
 			return []argMatcher{deviceSocketArg("stream", "addr.path", socketIn(sockDir))}
 		},
 		failureHint: qemuRunnerFailureHint,
+	},
+	{
+		// A container, not a VM: for Linux hosts without KVM.
+		name:       "nspawn",
+		hosts:      []string{"aarch64-linux", "x86_64-linux"},
+		vocabulary: backendVocabulary{network: "qemu-stream", control: "nspawn-ctl", console: "stdio"},
+		runnerArgs: func(sockDir, _ string) []argMatcher {
+			// The runner execs systemd-nspawn, which carries the network
+			// socket in an environment argument; the helper carries it as a flag.
+			return []argMatcher{
+				socketArg("--setenv=SPROUT_NET_SOCKET", socketIn(sockDir)),
+				socketArg("--net-socket", socketIn(sockDir)),
+			}
+		},
 	},
 }
 
