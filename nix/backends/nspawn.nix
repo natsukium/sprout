@@ -78,6 +78,10 @@ let
         extra+=(--bind=/nix/var/nix/daemon-socket)
       fi
 
+      # nspawn mounts /proc/sys read-only unless it made the network namespace
+      # itself; the guest owns this one, and docker, k3s and dhcpcd write
+      # their per-interface settings under /proc/sys/net.
+      export SYSTEMD_NSPAWN_API_VFS_WRITABLE=network
       exec ${hostPkgs.systemd}/bin/systemd-nspawn \
         --quiet --register=no --keep-unit --capability=all \
         --console=read-only --kill-signal=SIGRTMIN+3 --resolv-conf=off \
@@ -101,6 +105,18 @@ in
       # paths before the guest starts. Its options stay readable for the
       # runner and the manifest.
       microvm.guest.enable = false;
+      # What that guest side would have set and the QEMU guest relies on:
+      # networkd for DHCP, without wait-online.
+      networking.useNetworkd = lib.mkDefault true;
+      systemd.network.wait-online.enable = lib.mkDefault false;
+      # The NIC is the TAP device nspawn-net creates, which the stock
+      # useDHCP match (Kind=!*) and dhcpcd's interface scan both skip.
+      systemd.network.networks."10-sprout-eth0" = {
+        matchConfig.Name = "eth0";
+        networkConfig.DHCP = "ipv4";
+        # resolved is off (nix/guest/base.nix); the gateway is named statically.
+        dhcpV4Config.UseDNS = false;
+      };
       # The guest resolves through the gateway as under QEMU, not the host's
       # resolv.conf a container would otherwise inherit.
       networking.useHostResolvConf = lib.mkForce false;
