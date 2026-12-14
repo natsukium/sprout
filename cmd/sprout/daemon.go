@@ -117,6 +117,9 @@ func runDaemon(dir string, inst *Instance, m *Manifest, runScript string, sideca
 	}
 	cmd := exec.Command(runScript)
 	cmd.Dir = dir
+	if self, err := os.Executable(); err == nil {
+		cmd.Env = append(os.Environ(), sproutExeEnv+"="+self)
+	}
 	cmd.Stdout = output
 	cmd.Stderr = output
 	exit, err := startManaged(cmd)

@@ -143,6 +143,7 @@ func newRootCmd() *cobra.Command {
 		newPruneCmd(),
 		newVersionCmd(),
 		newDialStdioCmd(),
+		newNspawnNetCmd(),
 	)
 	return root
 }
