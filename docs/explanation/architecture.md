@@ -30,13 +30,13 @@ module and the Go client: an unsupported version is rejected before any runner
 is started, rather than silently ignoring fields added by a newer flake.
 
 The manifest names the host and guest systems and the VM backend that boots
-the runner. A backend is a `kind` (`vfkit`, `qemu`) plus values from a few
+the runner. A backend is a `kind` (`vfkit`, `qemu`, `container`) plus values from a few
 shared vocabularies, each of which the binary implements once:
 
 | Field | Values |
 | --- | --- |
 | `network.transport` | `vfkit-unixgram`, `qemu-stream` |
-| `control.protocol` | `vfkit-rest`, `qmp` |
+| `control.protocol` | `vfkit-rest`, `qmp`, `container-ctl` |
 | `console.mode` | `pty-announce` (vfkit announces a PTY), `stdio` (runner output is the console) |
 | `sidecars` | host processes started before the runner, each ready once its socket appears |
 
@@ -58,6 +58,24 @@ its log tail. Each runs unprivileged in its own user namespace
 user, so files the guest creates or chowns stay the user's own. The sidecars
 die with the daemon however it exits, and one that exits while the guest
 runs stops the VM.
+
+The `container` kind boots no VM. Its runner is the sprout
+binary itself (`sprout container-run`, found through `SPROUT_EXE`, which the
+daemon sets): it clones the guest into new mount, PID, network, UTS, IPC and
+cgroup namespaces, binds the host store and each share at its guest path,
+loop-mounts `var.img` at `/var`, and execs the guest's systemd as PID 1. The
+guest's NIC is a TAP device whose frames the runner carries to the daemon's
+network socket with QEMU's stream framing, so everything past the NIC is the
+QEMU path. The runner is the parent of everything the instance uses and
+exits only once the guest is gone and the kernel has released `var.img`;
+because a runner killed outright cannot wait for that, every command that
+uses a stopped instance's image (boot, snapshot, restore, fork, delete)
+first checks that no process and no loop device still holds it.
+
+The guest's cgroup sits at the top of the host's v2 hierarchy, since a cgroup
+that holds processes, as sprout's own does, cannot pass controllers down.
+Limits set on a systemd service that runs sprout therefore do not cover its
+`container` guests.
 
 Validation and boot are separate steps. A manifest whose kind this host
 cannot run is refused by name ("this bundle targets qemu on x86_64-linux;

@@ -181,8 +181,10 @@ func hardStopLocked(id, name string) error {
 	}
 	// Writes still in the guest's page cache reach the host's virtiofs
 	// shares only through a sync; a guest that cannot answer loses them.
-	if err := guestSync(id); err != nil {
-		fmt.Fprintf(os.Stderr, "warning: instance %q: guest sync failed, powering off anyway: %v\n", name, err)
+	if !info.NoGuestSync {
+		if err := guestSync(id); err != nil {
+			fmt.Fprintf(os.Stderr, "warning: instance %q: guest sync failed, powering off anyway: %v\n", name, err)
+		}
 	}
 	reply, err := controlRequest(id, "STOP hard")
 	if err != nil {
@@ -311,7 +313,7 @@ func (t deleteTarget) claim(wait time.Duration) (*os.File, error) {
 	if err != nil {
 		return nil, fmt.Errorf("instance %q is booting, or another sprout process holds it; stop it first: %w", displayForID(t.id), err)
 	}
-	return lock, nil
+	return requireDiskReleased(lock, t.dir)
 }
 
 func listTargets(targets []deleteTarget) {

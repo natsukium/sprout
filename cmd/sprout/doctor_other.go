@@ -4,8 +4,10 @@ package main
 
 import "fmt"
 
-func checkKVM(path string) (string, error) {
-	return "", fmt.Errorf("%s: KVM exists only on Linux", path)
+func checkLinuxVirtualization() (string, error) {
+	return "", fmt.Errorf("KVM exists only on Linux")
 }
+
+func containerOnlyHost() bool { return false }
 
 var hostChecks []doctorCheck

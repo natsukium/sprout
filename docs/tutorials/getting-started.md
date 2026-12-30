@@ -29,6 +29,9 @@ On **Linux** (`x86_64` or `aarch64`):
   "$USER"`, then log in again). Hardware virtualization must be enabled in
   the firmware, and inside a VM the hypervisor must offer nested
   virtualization.
+  Without KVM, as in most cloud sandboxes, run sprout as root and set
+  [`backend = "container";`](../reference/configuration.md#options) instead;
+  the next requirement then does not apply.
 - Unprivileged user namespaces. Every share the guest mounts (the workspace,
   the host Nix store) is served by a `virtiofsd` running as you inside its
   own user namespace. Most distributions allow this by default. Ubuntu 24.04

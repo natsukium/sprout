@@ -96,6 +96,19 @@ jobs:
       - run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
       - run: nix run .#sprout -- doctor
       - run: nix run .#sproutTests.all
+      # Skips itself for a normal user, so the run above does not cover it.
+      - name: container backend, as root
+        run: |
+          tests=$(nix build --no-link --print-out-paths .#sproutTests.container-{lifecycle,podman})
+          # Nix is a single-user install here: root sees neither its PATH nor
+          # its settings, and files root leaves in /nix/var would lock the
+          # runner user out of the store database.
+          trap 'sudo chown -R "$(id -u):$(id -g)" /nix/var' EXIT
+          for test in $tests; do
+            sudo env PATH="$PATH" \
+              NIX_CONFIG=$'experimental-features = nix-command flakes\nbuild-users-group =' \
+              "$test"/bin/sprout-test-container-*
+          done
 
   guests:
     name: guest closure (${{ matrix.host }}, ${{ matrix.example }}/${{ matrix.vm }})

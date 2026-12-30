@@ -56,6 +56,7 @@ let
       runtimeInputs = [
         sprout
         pkgs.curl
+        pkgs.e2fsprogs
         pkgs.jq
         pkgs.lsof
       ]

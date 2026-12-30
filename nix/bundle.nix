@@ -238,6 +238,7 @@ let
             mountCreds = credsFor "mount";
             materializeCreds = credsFor "materialize";
             socketCreds = credsFor "socket";
+            guestMountsShares = backend.guestMountsShares or true;
           })
         ]
         ++ lib.optional (instanceCaches != { }) (
@@ -303,7 +304,7 @@ let
 
     in
     {
-      inherit nixos manifest;
+      inherit nixos manifest backend;
     };
 in
 {
@@ -314,12 +315,18 @@ in
   mkBundle =
     hostPkgs: name: vmCfg:
     let
-      inherit (vmParts hostPkgs name vmCfg) nixos manifest;
+      inherit (vmParts hostPkgs name vmCfg) nixos manifest backend;
+      # A backend that is no microvm.nix hypervisor brings its own runner.
+      runner =
+        if backend ? runnerFor then
+          backend.runnerFor nixos
+        else
+          "${nixos.config.microvm.declaredRunner}/bin/microvm-run";
       manifestFile = hostPkgs.writeText "sprout-manifest-${name}.json" (builtins.toJSON manifest);
     in
     hostPkgs.runCommand "sprout-vm-${name}" { passthru = { inherit manifest nixos; }; } ''
       mkdir -p $out
-      ln -s ${nixos.config.microvm.declaredRunner}/bin/microvm-run $out/runner
+      ln -s ${runner} $out/runner
       cp ${manifestFile} $out/manifest.json
     '';
 }

@@ -138,6 +138,22 @@ func lockIdleInstance(id, display string) (*os.File, error) {
 		}
 		return nil, fmt.Errorf("instance %q is running, or another sprout process holds it; stop it first: %w", display, err)
 	}
+	dir, err := instanceDir(id)
+	if err != nil {
+		lock.Close()
+		return nil, err
+	}
+	return requireDiskReleased(lock, dir)
+}
+
+// The daemon lock proves no daemon serves the instance, not that its image is
+// at rest: a runner killed outright leaves the kernel to unmount a container
+// guest's /var after the lock is free.
+func requireDiskReleased(lock *os.File, dir string) (*os.File, error) {
+	if err := awaitDiskReleased(dir); err != nil {
+		lock.Close()
+		return nil, err
+	}
 	return lock, nil
 }
 
@@ -147,7 +163,8 @@ func lockIdleInstance(id, display string) (*os.File, error) {
 func claimOrLive(id, instDir, what, verb string, live bool) (lock *os.File, running bool, err error) {
 	lock, lockErr := claimInstanceLocked(instDir, 0, nil)
 	if lockErr == nil {
-		return lock, false, nil
+		lock, err := requireDiskReleased(lock, instDir)
+		return lock, false, err
 	}
 	if errors.Is(lockErr, os.ErrNotExist) {
 		return nil, false, lockErr

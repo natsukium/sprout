@@ -4,13 +4,15 @@
 
 ## Supported platforms
 
-Each host system boots exactly one guest system through exactly one backend:
+Each host system boots one guest system, through its default backend unless a
+definition names another:
 
 | Host system | Guest system | Backend | Hypervisor | Shares |
 | --- | --- | --- | --- | --- |
 | `aarch64-darwin` (Apple Silicon macOS) | `aarch64-linux` | `vfkit` | Virtualization.framework | vfkit's virtio-fs device |
 | `x86_64-linux` | `x86_64-linux` | `qemu` | QEMU with KVM | one rootless `virtiofsd` per share |
 | `aarch64-linux` | `aarch64-linux` | `qemu` | QEMU with KVM | one rootless `virtiofsd` per share |
+| `x86_64-linux`, `aarch64-linux` | the host's | `container` | none: Linux namespaces, systemd as PID 1 | bind mounts |
 
 The guest is always Linux of the host's CPU architecture, so a Linux host
 builds it natively while a Mac needs an `aarch64-linux` builder. Host-side
@@ -52,9 +54,15 @@ tested, not decisions against them:
 - **Another backend for a host**: `vfkit` on Linux or `qemu` on macOS. The
   [`backend`](configuration.md#options) option accepts only the host's own,
   and evaluation of that host's bundle fails otherwise.
-- **Linux without KVM**: QEMU runs with `-enable-kvm` and has no software
-  fallback, so a host without a usable `/dev/kvm` (a VM without nested
-  virtualization, for example) cannot boot guests.
+- **Linux without KVM, as a normal user**: QEMU runs with `-enable-kvm` and
+  has no software fallback. The `container` backend boots the guest without
+  KVM, but only as root: it loop-mounts `/var` and creates the guest's
+  namespaces itself. It shares the host's kernel, so `vcpu` and `mem` are not
+  applied and the guest cannot load kernel modules.
+- **Resource limits in a `container` guest on a cgroup v1 or hybrid host**:
+  the host keeps the controllers, so Docker ignores limits such as
+  `--memory`, and Podman runs containers only with `--cgroups=disabled`. The
+  same goes for sprout run inside another container.
 - **Linux without unprivileged user namespaces**: every share is served by
   a `virtiofsd` in its own user namespace, and sprout does not fall back to
   9p or to a `virtiofsd` running as root.

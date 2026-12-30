@@ -51,6 +51,13 @@ type controlProtocol interface {
 	requestStop(sock string, hard bool) error
 }
 
+// Implemented by a protocol whose guest runs on the host's own kernel: its
+// writes sit in the host's page cache, so killing it loses none of them, and
+// a `sync` inside it would flush the whole host instead of the guest.
+type hostKernelGuest interface {
+	sharesHostPageCache()
+}
+
 type consoleMode interface {
 	writer(consoleLog string) (io.WriteCloser, error)
 	// Whether console.log carries the runner's whole output, which makes
@@ -66,8 +73,9 @@ var (
 		"qemu-stream":    qemuStream{},
 	}
 	controlProtocols = map[string]controlProtocol{
-		"vfkit-rest": vfkitREST{},
-		"qmp":        qmpControl{},
+		"vfkit-rest":    vfkitREST{},
+		"qmp":           qmpControl{},
+		"container-ctl": containerControl{},
 	}
 	consoleModes = map[string]consoleMode{
 		"pty-announce": ptyAnnounce{},
@@ -146,6 +154,23 @@ var backendKinds = []*backendKind{
 		},
 		failureHint: qemuRunnerFailureHint,
 	},
+	{
+		// Namespaces instead of a VM, for Linux hosts without KVM.
+		name:       "container",
+		hosts:      []string{"aarch64-linux", "x86_64-linux"},
+		vocabulary: backendVocabulary{network: "qemu-stream", control: "container-ctl", console: "stdio"},
+		runnerArgs: func(sockDir, _ string) []argMatcher {
+			return []argMatcher{socketArg("--net-socket", socketIn(sockDir))}
+		},
+		failureHint: containerRunnerFailureHint,
+	},
+}
+
+func containerRunnerFailureHint(runnerOutput, _ string) string {
+	if strings.Contains(runnerOutput, "the container backend needs") {
+		return "the container backend runs only as root on a Linux host with loop devices and /dev/net/tun; on a host with KVM, the qemu backend needs none of that"
+	}
+	return ""
 }
 
 func lookupBackendKind(name string) *backendKind {

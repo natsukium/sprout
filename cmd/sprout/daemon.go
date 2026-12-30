@@ -117,6 +117,9 @@ func runDaemon(dir string, inst *Instance, m *Manifest, runScript string, sideca
 	}
 	cmd := exec.Command(runScript)
 	cmd.Dir = dir
+	if self, err := os.Executable(); err == nil {
+		cmd.Env = append(os.Environ(), sproutExeEnv+"="+self)
+	}
 	cmd.Stdout = output
 	cmd.Stderr = output
 	exit, err := startManaged(cmd)
@@ -139,6 +142,7 @@ func runDaemon(dir string, inst *Instance, m *Manifest, runScript string, sideca
 		hardOnce.Do(func() { go hardStop(ctl, vmControl, cmd, exit) })
 	}
 	srv := &controlServer{vn: vn, inst: inst, started: time.Now(), stop: stop, hardStop: hard, sessions: newSessionTracker(time.Now()), measured: append([]procIdentity{exit.proc}, sidecars.identities()...)}
+	_, srv.noGuestSync = ctl.(hostKernelGuest)
 	if err := serveControl(ctx, socks.control, srv); err != nil {
 		// The runner is already up; returning without stopping it would strand
 		// a runner holding var.img with no control socket, invisible to every
@@ -159,6 +163,11 @@ func runDaemon(dir string, inst *Instance, m *Manifest, runScript string, sideca
 
 	lost := awaitRunnerExit(sigCh, sidecars.exited(), exit, func() { srv.stopOnce.Do(stop) })
 	err = exit.err
+	// Before the daemon lock drops: a runner killed outright leaves the kernel
+	// still unmounting a container guest's /var.
+	if derr := awaitDiskReleased(dir); derr != nil {
+		fmt.Fprintln(os.Stderr, "warning:", derr)
+	}
 
 	if lost != nil {
 		failure := sidecars.failure(lost, fmt.Sprintf("exited while the VM was running: %v", lost.exit.err))
