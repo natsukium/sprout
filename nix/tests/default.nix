@@ -46,6 +46,10 @@ let
           {
             vcpu = lib.mkDefault 1;
             mem = lib.mkDefault 1024;
+            # Without reflinks (ext4, as on GitHub's runners) a snapshot or
+            # fork reads the whole image, holes included; at the 100 GiB
+            # default that is over 30 seconds a copy.
+            diskSize = lib.mkDefault "8GiB";
             workspace = lib.mkDefault false;
           }
         ];
@@ -185,13 +189,62 @@ let
 in
 tests
 // {
+  # Each test has its own state tree, so they run side by side.
+  # SPROUT_TEST_JOBS bounds how many; output is held back per test so that
+  # concurrent logs do not interleave.
   all = pkgs.writeShellApplication {
     name = "sprout-tests-all";
     text = ''
+      jobs=''${SPROUT_TEST_JOBS:-4}
+      if ! [[ "$jobs" =~ ^[1-9][0-9]*$ ]]; then
+        echo "SPROUT_TEST_JOBS must be a positive integer, got: $jobs" >&2
+        exit 2
+      fi
+      logs=$(mktemp -d)
+      declare -A running=()
       failed=()
-      ${lib.concatMapStringsSep "\n" (t: ''
-        ${lib.getExe t} || failed+=("${t.name}")
-      '') (lib.attrValues tests)}
+
+      # An interrupted run still tears its VMs down and shows how far the
+      # unfinished tests got.
+      cleanup() {
+        local pid
+        for pid in "''${!running[@]}"; do
+          kill "$pid" 2>/dev/null || true
+        done
+        for pid in "''${!running[@]}"; do
+          wait "$pid" || true
+          cat "$logs/''${running[$pid]}"
+          echo "=== interrupted: ''${running[$pid]}"
+        done
+        rm -rf "$logs"
+      }
+      trap cleanup EXIT
+      trap 'exit 130' INT
+      trap 'exit 143' TERM
+
+      reap() {
+        local pid status=0
+        wait -n -p pid "''${!running[@]}" || status=$?
+        cat "$logs/''${running[$pid]}"
+        if [ "$status" -ne 0 ]; then
+          echo "=== FAILED: ''${running[$pid]} (exit $status)"
+          failed+=("''${running[$pid]}")
+        fi
+        unset "running[$pid]"
+      }
+      run() {
+        if [ "''${#running[@]}" -ge "$jobs" ]; then
+          reap
+        fi
+        "$2" >"$logs/$1" 2>&1 &
+        running[$!]=$1
+      }
+
+      ${lib.concatStringsSep "\n" (lib.mapAttrsToList (name: t: "run ${name} ${lib.getExe t}") tests)}
+      while [ "''${#running[@]}" -gt 0 ]; do
+        reap
+      done
+
       if [ "''${#failed[@]}" -gt 0 ]; then
         echo "=== failed: ''${failed[*]}"
         exit 1
