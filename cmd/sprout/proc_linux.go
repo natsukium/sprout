@@ -55,7 +55,7 @@ func startManaged(cmd *exec.Cmd) (*runnerExit, error) {
 	return exit, nil
 }
 
-// Each holder as "process <pid> (<comm>)". Only processes this user may
+// Each holder as "process <pid> (<comm>)" or "loop device <dev>". Only processes this user may
 // inspect are seen, which covers anything a runner of this user left.
 func varImageHolders(img string) []string {
 	target, err := filepath.EvalSymlinks(img)
@@ -77,5 +77,5 @@ func varImageHolders(img string) []string {
 		comm, _ := os.ReadFile(filepath.Join("/proc", pid, "comm"))
 		holders = append(holders, fmt.Sprintf("process %s (%s)", pid, strings.TrimSpace(string(comm))))
 	}
-	return holders
+	return append(holders, loopImageHolders(target)...)
 }

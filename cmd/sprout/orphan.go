@@ -164,7 +164,7 @@ func awaitDiskReleased(dir string) error {
 	}) {
 		return nil
 	}
-	return fmt.Errorf("%s still has %s open after %s; booting now would share the disk with it, so stop it and retry", strings.Join(holders, ", "), img, diskReleaseWait)
+	return fmt.Errorf("%s still has %s open after %s; using the disk now would share it with that holder, so stop it and retry", strings.Join(holders, ", "), img, diskReleaseWait)
 }
 
 const (

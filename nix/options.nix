@@ -12,7 +12,7 @@ let
       backend = lib.mkOption {
         type = lib.types.enum ([ "auto" ] ++ builtins.attrNames (import ./backends));
         default = "auto";
-        description = "VM backend. `auto` picks the host's default (vfkit on aarch64-darwin, qemu on Linux); a named backend fails evaluation for any host that does not allow it.";
+        description = "VM backend. `auto` picks the host's default (vfkit on aarch64-darwin, qemu on Linux); a named backend fails evaluation for any host that does not allow it. `container` (Linux) boots the guest in Linux namespaces instead of a VM, for hosts without KVM; it needs root.";
       };
       vcpu = lib.mkOption {
         type = lib.types.int;

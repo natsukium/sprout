@@ -11,8 +11,9 @@ reporting no `flake.nix`).
 prints the fix for whatever is missing. On macOS that is Nix with flakes,
 an `aarch64-linux` builder, Virtualization.framework, and ssh; on Linux,
 Nix with flakes, a usable `/dev/kvm`, a `virtiofsd` that can enter its
-user-namespace sandbox (`rootless shares`), and ssh. Run it once and
-apply what it says:
+user-namespace sandbox (`rootless shares`), and ssh. Without KVM, as in
+most cloud sandboxes, it passes when run as root on a host that can use
+`backend = "container";`, and says so. Run it once and apply what it says:
 
 ```sh
 sprout doctor

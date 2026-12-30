@@ -69,6 +69,10 @@ func cmdDoctor(build bool) error {
 		fmt.Printf("\nEvery check that could run passed, but %s could not be checked here; `sprout up` checks it at boot.\n", strings.Join(unchecked, ", "))
 		return nil
 	}
+	if containerOnlyHost() {
+		fmt.Println("\nAll checks passed. `sprout up` should work in a flake whose sprout.vms definition sets `backend = \"container\";`.")
+		return nil
+	}
 	fmt.Println("\nAll checks passed. `sprout up` should work in a flake with a sprout.vms definition.")
 	return nil
 }
@@ -159,7 +163,7 @@ func hasBuilderEntries(builders string) bool {
 
 func checkVirtualization() (string, error) {
 	if runtime.GOOS == "linux" {
-		return checkKVM("/dev/kvm")
+		return checkLinuxVirtualization()
 	}
 	out, err := exec.Command("sysctl", "-n", "kern.hv_support").Output()
 	if err != nil || strings.TrimSpace(string(out)) != "1" {

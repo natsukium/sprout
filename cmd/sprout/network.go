@@ -166,8 +166,9 @@ type controlServer struct {
 	sessions *sessionTracker
 	// The runner and its sidecars, whose combined CPU/memory INFO reports.
 	// inst.PID is the daemon, not the hypervisor, so it cannot stand in here.
-	measured []procIdentity
-	ready    atomic.Bool
+	measured    []procIdentity
+	ready       atomic.Bool
+	noGuestSync bool
 }
 
 func serveControl(ctx context.Context, sockPath string, srv *controlServer) error {
@@ -216,15 +217,16 @@ func (s *controlServer) handle(ctx context.Context, conn net.Conn) {
 			stats, _ = sampleProcTree(s.measured)
 		}
 		info, _ := json.Marshal(controlInfo{
-			Name:       s.inst.Name,
-			Definition: s.inst.Definition,
-			GuestIP:    s.inst.GuestIP,
-			PID:        s.inst.PID,
-			UptimeSec:  int(time.Since(s.started).Seconds()),
-			Ready:      s.ready.Load(),
-			MemBytes:   stats.MemBytes,
-			CPUPct:     stats.CPUPct,
-			HardStop:   true,
+			Name:        s.inst.Name,
+			Definition:  s.inst.Definition,
+			GuestIP:     s.inst.GuestIP,
+			PID:         s.inst.PID,
+			UptimeSec:   int(time.Since(s.started).Seconds()),
+			Ready:       s.ready.Load(),
+			MemBytes:    stats.MemBytes,
+			CPUPct:      stats.CPUPct,
+			HardStop:    true,
+			NoGuestSync: s.noGuestSync,
 		})
 		fmt.Fprintf(conn, "OK %s\n", info)
 	case "DIAL":

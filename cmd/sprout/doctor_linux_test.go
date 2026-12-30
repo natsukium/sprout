@@ -49,3 +49,25 @@ func TestRootlessSharesCheckIsInconclusiveWithoutAVirtiofsd(t *testing.T) {
 		t.Fatalf("err = %v, want an inconclusive result", err)
 	}
 }
+
+func TestHostWithoutKVMPassesWhenTheContainerBackendCanRun(t *testing.T) {
+	detail, err := withoutKVM(errors.New("no kvm"), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(detail, "`container` backend") {
+		t.Errorf("detail %q does not name the backend to use", detail)
+	}
+}
+
+func TestHostWithoutKVMReportsWhyNeitherBackendCanRun(t *testing.T) {
+	_, err := withoutKVM(errors.New("no kvm"), errors.New("needs root"))
+	if err == nil {
+		t.Fatal("accepted a host no backend can boot on")
+	}
+	for _, want := range []string{"no kvm", "needs root"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error %q does not say %q", err, want)
+		}
+	}
+}

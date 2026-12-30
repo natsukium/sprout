@@ -6,14 +6,18 @@
   mountCreds,
   materializeCreds,
   socketCreds,
+  guestMountsShares,
 }:
 { lib, pkgs, ... }:
 {
   # vfkit's virtio-fs device carries no read-only flag, so ro is enforced
   # guest-side; mkAfter puts it after microvm's own mount options, where it
-  # wins.
-  fileSystems = lib.mapAttrs' (_: c: lib.nameValuePair c.target { options = lib.mkAfter [ "ro" ]; }) (
-    lib.filterAttrs (_: c: c.readOnly) mountCreds
+  # wins. A backend that mounts shares before the guest starts has no such
+  # filesystem entry for this to amend.
+  fileSystems = lib.mkIf guestMountsShares (
+    lib.mapAttrs' (_: c: lib.nameValuePair c.target { options = lib.mkAfter [ "ro" ]; }) (
+      lib.filterAttrs (_: c: c.readOnly) mountCreds
+    )
   );
   # Materialized credentials are copied (not symlinked) out of the data
   # share each boot, so the file gets the root-owned 0600 perms

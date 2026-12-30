@@ -137,6 +137,8 @@ You need Nix with flakes enabled and one of these hosts:
 - `x86_64` or `aarch64` Linux, with `/dev/kvm` usable by your user and
   unprivileged user namespaces allowed (Ubuntu restricts them by default);
   the guest builds locally.
+  Without KVM, the [`container` backend](docs/reference/configuration.md#options)
+  runs the guest in Linux namespaces instead, as root.
 
 The [getting-started tutorial](docs/tutorials/getting-started.md) spells out
 each prerequisite. Check the host before booting a VM:

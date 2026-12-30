@@ -128,6 +128,9 @@ type controlInfo struct {
 	// False from a daemon that predates `STOP hard` and would take it for a
 	// graceful STOP.
 	HardStop bool `json:"hardStop"`
+	// Set when a hard stop loses nothing without the guest sync before it;
+	// false from older daemons, which then still get one.
+	NoGuestSync bool `json:"noGuestSync,omitempty"`
 }
 
 // With MemBytes and CPUPct sampled, at the cost of a host process scan in the

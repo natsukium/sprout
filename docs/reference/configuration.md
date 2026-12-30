@@ -8,12 +8,12 @@ All options below are the same whether you declare a VM through the
 
 | Option | Default | Description |
 | --- | --- | --- |
-| `backend` | `"auto"` | VM backend. `"auto"` resolves per host bundle: `vfkit` on `aarch64-darwin`, `qemu` on Linux. A named backend the host does not allow fails evaluation of that host's bundle with the allowed list; today each host allows exactly one. |
+| `backend` | `"auto"` | VM backend. `"auto"` resolves per host bundle: `vfkit` on `aarch64-darwin`, `qemu` on Linux. A named backend the host does not allow fails evaluation of that host's bundle with the allowed list. Linux hosts also allow `container`: the guest runs in Linux namespaces instead of a VM, for hosts without KVM, and needs sprout to run as root. |
 | `vcpu` | `4` | Virtual CPUs. |
 | `mem` | `8192` | Memory: an integer MiB count, or a string with a unit (`"8GiB"`, `"512MiB"`). On `x86_64-linux` exactly 2048 MiB boots with 2050 MiB, because QEMU's microvm machine hangs at boot with exactly 2 GiB. On Linux the guest returns memory it frees to the host through virtio-balloon free page reporting; `modules = [ { microvm.balloon = false; } ];` turns it off. |
 | `diskSize` | `102400` | Persistent `/var` volume size (sparse); integer MiB or a unit string. Host space from files deleted in `/var` returns at the guest's daily `fstrim`, or within minutes of the next boot if that run was missed; `services.fstrim` in `modules` overrides it. |
 | `workspace` | `true` | Mount the git toplevel at `/workspace` (virtiofs). |
-| `writableStore` | `false` | Overlay a writable `/nix/store` over the host share, so `nix build` works inside the guest. The overlay lives on the persistent `/var` volume, so big closures don't eat guest RAM and paths built once survive `stop`/`up`. |
+| `writableStore` | `false` | Overlay a writable `/nix/store` over the host share, so `nix build` works inside the guest. The overlay lives on the persistent `/var` volume, so big closures don't eat guest RAM and paths built once survive `stop`/`up`. Not supported by the `container` backend, whose guest builds through the host's nix-daemon. |
 | `hostLoopback` | `false` | Let the guest reach the host's loopback at `192.168.127.254`. Opt-in because it exposes every `127.0.0.1` listener on the host to the guest; see [architecture](../explanation/architecture.md#what-the-guest-can-reach). |
 | `dns.wildcardDomains` | `[]` | Domains whose every subdomain resolves to `127.0.0.1` inside the guest; other queries resolve as they otherwise would. The embedded stack's resolver answers them at the gateway, so a container that inherits the guest's `/etc/resolv.conf` resolves them too. `[ "sprout.localhost" ]` makes per-branch router domains resolve in-guest, with no per-branch config. |
 | `credentials` | `{}` | Host credentials projected into the guest, opt-in per name. |
