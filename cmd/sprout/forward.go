@@ -171,10 +171,10 @@ func bindListeners(bindHost string, port int) ([]net.Listener, error) {
 		}
 		ln, err := bindListener(addr, p)
 		if err != nil {
-			// A host with IPv6 disabled has no ::1, where the other family is
-			// the whole of loopback. Only tolerable once something is bound,
-			// or nothing would be listening.
-			if len(lns) > 0 && errors.Is(err, syscall.EADDRNOTAVAIL) {
+			// A host with IPv6 disabled has no ::1, or no IPv6 sockets at all,
+			// where the other family is the whole of loopback. Only tolerable
+			// once something is bound, or nothing would be listening.
+			if len(lns) > 0 && (errors.Is(err, syscall.EADDRNOTAVAIL) || errors.Is(err, syscall.EAFNOSUPPORT)) {
 				continue
 			}
 			closeAll(lns)
