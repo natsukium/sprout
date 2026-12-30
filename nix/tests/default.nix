@@ -46,8 +46,6 @@ let
           {
             vcpu = lib.mkDefault 1;
             mem = lib.mkDefault 1024;
-            # Without reflinks (ext4, as on GitHub's runners) a snapshot or
-            # fork reads the whole image, holes included.
             diskSize = lib.mkDefault "8GiB";
             workspace = lib.mkDefault false;
           }
